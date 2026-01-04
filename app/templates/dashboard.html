@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Control Plane Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-900 text-white font-sans">
+    <div class="container mx-auto p-6">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold text-blue-400">AI Control Plane</h1>
+                <p class="text-gray-400">Live Traffic Monitor & Approval Queue</p>
+            </div>
+            <div class="text-sm text-gray-500">
+                Status: <span class="text-green-400">Active</span>
+            </div>
+        </header>
+
+        <!-- Pending Approvals -->
+        <section class="mb-10">
+            <h2 class="text-xl font-semibold mb-4 text-yellow-400 flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                    </path>
+                </svg>
+                Pending Approval Queue
+            </h2>
+            <div id="pending-queue" class="grid gap-4">
+                <!-- Pending items will be injected here -->
+                <div class="text-gray-500 italic">No pending requests.</div>
+            </div>
+        </section>
+
+        <!-- Request History -->
+        <section>
+            <h2 class="text-xl font-semibold mb-4 text-blue-300">Request History</h2>
+            <div class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-700 text-gray-300">
+                        <tr>
+                            <th class="p-3">Time</th>
+                            <th class="p-3">ID</th>
+                            <th class="p-3">Prompt Preview</th>
+                            <th class="p-3">Risk Score</th>
+                            <th class="p-3">Cost ($)</th>
+                            <th class="p-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table" class="divide-y divide-gray-700">
+                        <!-- History items injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const API_URL = '/admin';
+
+        async function fetchRequests() {
+            try {
+                const res = await fetch(`${API_URL}/requests`);
+                const data = await res.json();
+                render(data);
+            } catch (err) {
+                console.error("Failed to fetch requests", err);
+            }
+        }
+
+        async function handleAction(id, action) {
+            try {
+                await fetch(`${API_URL}/${action}/${id}`, { method: 'POST' });
+                fetchRequests(); // Refresh immediately
+            } catch (err) {
+                alert(`Failed to ${action} request`);
+            }
+        }
+
+        function render(requests) {
+            const pendingContainer = document.getElementById('pending-queue');
+            const historyContainer = document.getElementById('history-table');
+
+            // Split into pending and history
+            const pending = requests.filter(r => r.status === 'PENDING');
+            const history = requests.filter(r => r.status !== 'PENDING');
+
+            // Render Pending
+            if (pending.length === 0) {
+                pendingContainer.innerHTML = '<div class="text-gray-500 italic p-4 bg-gray-800 rounded">No pending requests. Operations normal.</div>';
+            } else {
+                pendingContainer.innerHTML = pending.map(r => `
+                    <div class="bg-gray-800 border-l-4 border-yellow-500 p-4 rounded shadow-lg flex justify-between items-start animate-pulse">
+                        <div>
+                            <div class="font-mono text-xs text-gray-400 mb-1">ID: ${r.request_id}</div>
+                            <div class="text-lg font-bold text-white mb-2">High Risk Detected (${(r.risk_score * 100).toFixed(0)}%)</div>
+                            <p class="text-gray-300 mb-3 bg-gray-900 p-2 rounded">"${r.prompt_preview}"</p>
+                            <div class="text-sm text-gray-400">Cost: $${r.token_cost}</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="handleAction('${r.request_id}', 'approve')" class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded font-bold transition">Approve</button>
+                            <button onclick="handleAction('${r.request_id}', 'reject')" class="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded font-bold transition">Dismiss</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Render History
+            historyContainer.innerHTML = history.map(r => `
+                <tr class="hover:bg-gray-750 transition">
+                    <td class="p-3 text-sm text-gray-400">${new Date(r.timestamp).toLocaleTimeString()}</td>
+                    <td class="p-3 font-mono text-xs text-gray-500">${r.request_id.slice(0, 8)}...</td>
+                    <td class="p-3 text-gray-300 truncate max-w-xs" title="${r.prompt_preview}">${r.prompt_preview}</td>
+                    <td class="p-3 ${r.risk_score > 0.8 ? 'text-red-400 font-bold' : 'text-green-400'}">${(r.risk_score * 100).toFixed(0)}%</td>
+                    <td class="p-3 text-gray-400">$${r.token_cost.toFixed(6)}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-1 rounded text-xs font-bold 
+                            ${r.status === 'COMPLETED' ? 'bg-green-900 text-green-300' :
+                    r.status === 'REJECTED' ? 'bg-red-900 text-red-300' :
+                        r.status === 'APPROVED' ? 'bg-blue-900 text-blue-300' : 'bg-gray-700 text-gray-300'}">
+                            ${r.status}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Poll every 2 seconds
+        setInterval(fetchRequests, 2000);
+        fetchRequests();
+    </script>
+</body>
+
+</html>

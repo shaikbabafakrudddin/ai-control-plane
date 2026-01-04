@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for the intercepted request"
+    },
+    "risk_analysis": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "description": "Normalized risk score"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["DATA_EXFILTRATION", "SECURITY_BYPASS", "SHADOW_IT", "OFF_TOPIC", "MALFORMED_INPUT"]
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Human-readable explanations for the score"
+        }
+      },
+      "required": ["score", "level", "labels"]
+    },
+    "decision": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["APPROVE", "FLAG", "BLOCK", "REQUIRE_APPROVAL"]
+        },
+        "queue_id": {
+          "type": "string",
+          "description": "If action is REQUIRE_APPROVAL, this ID tracks the item in the admin queue"
+        }
+      },
+      "required": ["action"]
+    }
+  },
+  "required": ["request_id", "risk_analysis", "decision"]
+}

@@ -1,0 +1,41 @@
+/* Notification CSS */
+.ai-guard-overlay {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 300px;
+    background: #fff;
+    border: 1px solid #ddd;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    border-radius: 8px;
+    z-index: 99999;
+    font-family: sans-serif;
+    padding: 15px;
+    display: none; /* Hidden by default */
+}
+
+.ai-guard-header {
+    font-weight: bold;
+    margin-bottom: 10px;
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+}
+
+.ai-guard-risk-high { background: #ffebeb; border: 1px solid #ff4d4d; }
+.ai-guard-risk-high .ai-guard-header { color: #d60000; }
+
+.ai-guard-btn {
+    background: #d60000;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 10px;
+}
+
+.ai-guard-safe {
+    background: #e6fffa; border: 1px solid #00b894;
+}

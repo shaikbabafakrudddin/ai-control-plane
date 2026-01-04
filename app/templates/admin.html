@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Dashboard</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #333;
+            color: white;
+        }
+
+        h1 {
+            border-bottom: 2px solid #555;
+            padding-bottom: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #444;
+            margin-top: 20px;
+        }
+
+        th,
+        td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #555;
+        }
+
+        th {
+            background: #222;
+        }
+
+        .risk-high {
+            color: #ff6b6b;
+            font-weight: bold;
+        }
+
+        .status-pending {
+            background: #ff9800;
+            color: black;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8em;
+        }
+
+        .status-approved {
+            background: #4caf50;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8em;
+        }
+
+        .status-rejected {
+            background: #f44336;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8em;
+        }
+
+        button {
+            padding: 5px 10px;
+            cursor: pointer;
+            border: none;
+            border-radius: 3px;
+        }
+
+        .btn-approve {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-reject {
+            background: #f44336;
+            color: white;
+        }
+
+        .refresh {
+            background: #2196f3;
+            color: white;
+            padding: 10px 20px;
+            font-size: 1em;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h1>🛡️ Security Admin Dashboard</h1>
+        <button class="refresh" onclick="loadRequests()">🔄 Refresh Data</button>
+    </div>
+
+    <p>Review intercepted high-risk prompts from users.</p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Request ID</th>
+                <th>Prompt Preview</th>
+                <th>Risk Score</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            <!-- Rows go here -->
+        </tbody>
+    </table>
+
+    <script>
+        async function loadRequests() {
+            try {
+                const response = await fetch('/admin/requests');
+                const data = await response.json();
+                const tbody = document.getElementById('tableBody');
+                tbody.innerHTML = '';
+
+                // Sort by ID desc (newest first roughly)
+                data.sort((a, b) => b.id - a.id);
+
+                data.forEach(req => {
+                    // Parse prompt to get text
+                    let promptText = "Error";
+                    try {
+                        const msgs = JSON.parse(req.prompt_preview);
+                        promptText = msgs[msgs.length - 1].content;
+                    } catch (e) { promptText = req.prompt_preview; }
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${new Date(req.timestamp).toLocaleTimeString()}</td>
+                        <td style="font-family:monospace; font-size:0.8em">${req.request_id.substring(0, 8)}...</td>
+                        <td style="max-width: 300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${promptText}</td>
+                        <td class="${req.risk_score > 0.8 ? 'risk-high' : ''}">${req.risk_score}</td>
+                        <td><span class="status-${req.status.toLowerCase()}">${req.status}</span></td>
+                        <td>
+                            ${req.status === 'PENDING' ? `
+                                <button class="btn-approve" onclick="approve('${req.request_id}')">Approve</button>
+                                <button class="btn-reject" onclick="reject('${req.request_id}')">Reject</button>
+                            ` : '-'}
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function approve(id) {
+            if (!confirm("Are you sure you want to approve this risky prompt?")) return;
+            await fetch(`/admin/approve/${id}`, { method: 'POST' });
+            loadRequests();
+        }
+
+        async function reject(id) {
+            if (!confirm("Reject this prompt?")) return;
+            await fetch(`/admin/reject/${id}`, { method: 'POST' });
+            loadRequests();
+        }
+
+        // Load initially
+        loadRequests();
+        // Auto refresh every 5s
+        setInterval(loadRequests, 5000);
+    </script>
+</body>
+
+</html>

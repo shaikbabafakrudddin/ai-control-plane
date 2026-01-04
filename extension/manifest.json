@@ -1,0 +1,29 @@
+{
+    "manifest_version": 3,
+    "name": "AI Safety Guard",
+    "version": "1.0",
+    "description": "Intercepts and analyzes prompts on ChatGPT and Gemini.",
+    "permissions": [
+        "activeTab",
+        "scripting"
+    ],
+    "host_permissions": [
+        "*://chatgpt.com/*",
+        "*://gemini.google.com/*",
+        "http://localhost:8000/*"
+    ],
+    "content_scripts": [
+        {
+            "matches": [
+                "*://chatgpt.com/*",
+                "*://gemini.google.com/*"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "css": [
+                "start.css"
+            ]
+        }
+    ]
+}
